@@ -72,6 +72,13 @@
     margin:0 .9rem .45rem;line-height:1.3;}
   .pista:empty{display:none;}
 
+  .diag{flex:0 0 auto;margin:0 .9rem .4rem;font-size:.66rem;color:#7d8b9c;}
+  .diag summary{cursor:pointer;padding:.15rem 0;}
+  .diag pre{margin:.25rem 0 0;max-height:20vh;overflow:auto;white-space:pre-wrap;
+    word-break:break-word;background:#0a0e14;border:1px solid var(--line);
+    border-radius:.4rem;padding:.4rem;color:#9fb0c4;
+    font-family:ui-monospace,Consolas,monospace;font-size:.6rem;line-height:1.35;}
+
   .list{flex:0 0 30vh;display:flex;flex-direction:column;border-top:1px solid var(--line);
     background:#0a0e14;min-height:0;}
   .listhead{display:flex;gap:.5rem;padding:.32rem .8rem;font-size:.7rem;color:var(--dim);
@@ -133,6 +140,11 @@
   </div>
 
   <p id="pista" class="pista">Si no aparece el calibre: activa Bluetooth y Ubicacion, cierra la app HCT y pulsa ENVIAR en el calibre.</p>
+
+  <details id="diag" class="diag">
+    <summary>diagnóstico</summary>
+    <pre id="log"></pre>
+  </details>
 
   <section class="list">
     <div class="listhead">
@@ -387,21 +399,61 @@ function onDesconexion() {
   render();
 }
 
+function log(txt) {
+  const el = $("#log");
+  if (!el) return;
+  const h = new Date().toTimeString().slice(0, 8);
+  el.textContent += h + "  " + txt + "\n";
+  el.scrollTop = el.scrollHeight;
+}
+
 async function conectarGatt(dev) {
   let ultimo = null;
   for (let i = 1; i <= 3; i++) {
     try {
-      if (dev.gatt.connected) return dev.gatt;
-      setStatus("conectando a " + (dev.name || "dispositivo") + "… (" + i + "/3)");
+      if (dev.gatt.connected) {
+        log("gatt ya conectado");
+        return dev.gatt;
+      }
+      setStatus("conectando… (" + i + "/3)");
+      log("gatt.connect() intento " + i);
       const s = await dev.gatt.connect();
-      if (s && s.connected) return s;
+      if (s && s.connected) {
+        log("gatt conectado en intento " + i);
+        return s;
+      }
+      log("connect() devolvio sin conexion");
     } catch (e) {
       ultimo = e;
+      log("conectando intento " + i + " FALLO: " + (e && e.name) + " / " + (e && e.message));
     }
     try { if (dev.gatt.connected) dev.gatt.disconnect(); } catch (x) { /* ignore */ }
     await new Promise((r) => setTimeout(r, 1500));
   }
   throw ultimo || new Error("no conecta");
+}
+
+async function descubrir(server) {
+  let ultimo = null;
+  for (let i = 1; i <= 4; i++) {
+    try {
+      log("buscando servicio NUS (intento " + i + "/4)");
+      const s = await server.getPrimaryService(NUS_SERVICE);
+      log("servicio NUS encontrado");
+      return s;
+    } catch (e) {
+      ultimo = e;
+      log("  no encontrado: " + (e && e.name));
+    }
+    await new Promise((r) => setTimeout(r, 1300));
+  }
+  try {
+    const lista = await server.getPrimaryServices();
+    log("servicios autorizados: " + (lista.length ? lista.map((s) => s.uuid).join(" | ") : "(ninguno)"));
+  } catch (e) {
+    log("getPrimaryServices FALLO: " + (e && e.name));
+  }
+  throw ultimo || new Error("servicio no encontrado");
 }
 
 async function conectar() {
@@ -411,6 +463,7 @@ async function conectar() {
   }
 
   $("#pista").textContent = "Buscando dispositivos…";
+  log("=========== nuevo intento ===========");
 
   let disp = null;
   try {
@@ -419,6 +472,7 @@ async function conectar() {
       optionalServices: [NUS_SERVICE]
     });
   } catch (e) {
+    log("selector: " + (e && e.name) + " / " + (e && e.message));
     if (e && e.name === "NotFoundError") {
       setStatus("no has elegido ningun dispositivo");
       $("#pista").textContent = "Si la lista salia vacia: activa Bluetooth y Ubicacion, cierra la app HCT y pulsa ENVIAR en el calibre para despertarlo.";
@@ -426,48 +480,38 @@ async function conectar() {
       setStatus("permiso de Bluetooth denegado");
       $("#pista").textContent = "Chrome tiene bloqueado el Bluetooth para esta web. Permisos del sitio -> Bluetooth -> Permitir.";
     } else {
-      setStatus("no se pudo abrir el selector: " + (e && e.message ? e.message : e));
+      setStatus("no se pudo abrir el selector");
       $("#pista").textContent = "Si no aparece ningun cuadro, el telefono esta bloqueando el Bluetooth a Chrome.";
     }
     return;
   }
 
   device = disp;
+  log("elegido: name=" + (device.name || "(sin nombre)") + "  id=" + (device.id || "?"));
   device.addEventListener("gattserverdisconnected", onDesconexion);
 
   try {
-    setStatus("conectando a " + (device.name || "dispositivo") + "…");
     $("#pista").textContent = "";
     const server = await conectarGatt(device);
 
-    let servicio = null;
-    try {
-      servicio = await server.getPrimaryService(NUS_SERVICE);
-    } catch (e) {
-      setStatus("ese dispositivo no es el TLC-BLE");
-      $("#pista").textContent = "No tiene el servicio Nordic UART. Elige el dispositivo que se llama TLC-BLE.";
-      try { device.gatt.disconnect(); } catch (x) { /* ignore */ }
-      onDesconexion();
-      return;
-    }
+    await new Promise((r) => setTimeout(r, 1200));
 
+    const servicio = await descubrir(server);
     txChar = await servicio.getCharacteristic(NUS_TX);
+    log("caracteristica TX obtenida");
     txChar.addEventListener("characteristicvaluechanged", onData);
     await txChar.startNotifications();
+    log("notificaciones activadas - OK");
 
     setConectado(true, "conectado a " + (device.name || "TLC-BLE"));
     render();
 
   } catch (e) {
+    log("FALLO FINAL: " + (e && e.name) + " / " + (e && e.message));
+    try { if (device && device.gatt.connected) device.gatt.disconnect(); } catch (x) { /* ignore */ }
     onDesconexion();
-    const m = e && e.message ? e.message : String(e);
-    if (/gatt|network|connect|unknown/i.test(m)) {
-      setStatus("no se pudo conectar al calibre");
-      $("#pista").textContent = "Cierra HCT del todo (Forzar detencion), quita y pon la pila del emisor y reintenta. Si sigue: Ajustes > Bluetooth > TLC-BLE > Desasociar.";
-    } else {
-      setStatus("error: " + m);
-      $("#pista").textContent = "Pulsa CONECTAR CALIBRE otra vez.";
-    }
+    setStatus("no se pudo conectar al calibre");
+    $("#pista").textContent = "Abre 'diagnostico' abajo y mandame el texto. Si aparece NUS no encontrado: reinicia el movil (caché GATT) y quita la pila del emisor.";
   }
 }
 
@@ -558,6 +602,12 @@ window.addEventListener("online", () => flush());
 setInterval(() => { if (items.some((i) => !i.enviado)) flush(); }, 15000);
 
 /* ------------------------------------------------------------------ arranque */
+window.addEventListener("error", (e) => log("error JS: " + (e.message || e.type)));
+window.addEventListener("unhandledrejection", (e) => {
+  const r = e.reason;
+  log("promesa rechazada: " + (r && r.name ? r.name + " / " + r.message : String(r)));
+});
+
 cargar();
 setConectado(false, "sin conectar");
 render();
