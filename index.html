@@ -4,97 +4,126 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#0d1117">
-<title>HCT Live</title>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>HCT Móvil</title>
 <style>
   :root{
     --bg:#0d1117; --panel:#151b24; --line:#243040;
     --txt:#e6edf3; --dim:#7d8b9c;
     --ok:#1f9d55; --ok2:#27c46b;
     --no:#a8322b; --no2:#d94a40;
-    --pend:#c9a227;
+    --pend:#c9a227; --blue:#1f6feb;
   }
-  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
   html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);
     font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;}
   body{display:flex;flex-direction:column;touch-action:manipulation;overflow:hidden;}
 
-  header{display:flex;align-items:center;gap:.6rem;padding:.5rem .8rem;
+  header{display:flex;align-items:center;gap:.55rem;padding:.5rem .8rem;
     border-bottom:1px solid var(--line);background:var(--panel);font-size:.82rem;flex:0 0 auto;}
-  .dot{width:.7rem;height:.7rem;border-radius:50%;flex:0 0 auto;}
+  .dot{width:.7rem;height:.7rem;border-radius:50%;flex:0 0 auto;background:#5a6472;}
   .dot.on{background:var(--ok2);box-shadow:0 0 8px var(--ok2);}
-  .dot.off{background:#5a6472;}
-  #status{color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  #meta{margin-left:auto;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-    max-width:45%;font-size:.75rem;}
-  .auto{display:flex;align-items:center;gap:.3rem;color:var(--dim);font-size:.75rem;flex:0 0 auto;}
+  #status{color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1 1 auto;}
+  .mini{background:#22303f;color:var(--txt);border:1px solid var(--line);border-radius:.45rem;
+    padding:.28rem .55rem;font-size:.8rem;cursor:pointer;}
+  .mini:active{transform:translateY(1px);}
+
+  .cfg{padding:.6rem .8rem;background:var(--panel);border-bottom:1px solid var(--line);
+    display:flex;flex-direction:column;gap:.45rem;flex:0 0 auto;max-height:46vh;overflow-y:auto;}
+  .cfg.hidden{display:none;}
+  .cfg label{display:flex;flex-direction:column;gap:.15rem;font-size:.7rem;color:var(--dim);}
+  .cfg input{background:#0a0e14;border:1px solid var(--line);border-radius:.4rem;
+    padding:.45rem .55rem;color:var(--txt);font-size:.85rem;}
+  .cfg .row{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.2rem;}
+  .cfg button{border:0;border-radius:.45rem;padding:.45rem .7rem;font-size:.78rem;
+    font-weight:600;color:#fff;cursor:pointer;}
+  .ghost{background:#22303f !important;color:var(--txt) !important;}
 
   main{flex:1 1 auto;display:flex;flex-direction:column;min-height:0;}
 
   .display{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;
-    padding:.5rem;position:relative;min-height:0;overflow:hidden;}
-  .badge{font-size:.8rem;letter-spacing:.14em;color:var(--dim);margin-bottom:.2rem;}
+    padding:.4rem;position:relative;min-height:0;overflow:hidden;}
+  .badge{font-size:.78rem;letter-spacing:.14em;color:var(--dim);margin-bottom:.15rem;}
   .badge.pend{color:var(--pend);}
   .badge.done{color:var(--ok2);}
-  .big{font-size:clamp(56px,20vh,190px);line-height:.95;font-weight:700;
-    font-variant-numeric:tabular-nums;letter-spacing:-.02em;transition:color .12s;}
+  .big{font-size:clamp(52px,19vh,180px);line-height:.95;font-weight:700;
+    font-variant-numeric:tabular-nums;letter-spacing:-.02em;}
   .big.pend{color:#fff;}
   .big.done{color:var(--ok2);}
   .big.empty{color:#2c3745;}
-  .unit{font-size:clamp(18px,3.4vh,32px);color:var(--dim);margin-top:.1rem;}
-  .raw{position:absolute;bottom:.4rem;font-size:.68rem;color:#4a5566;
+  .unit{font-size:clamp(17px,3.2vh,30px);color:var(--dim);margin-top:.05rem;}
+  .raw{position:absolute;bottom:.35rem;font-size:.66rem;color:#4a5566;
     font-family:ui-monospace,Consolas,monospace;max-width:96%;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 
-  .buttons{flex:0 0 auto;display:grid;grid-template-columns:1fr 1fr;gap:.6rem;padding:0 .6rem .6rem;}
-  .buttons button{border:0;border-radius:.7rem;padding:1.1rem .5rem;font-size:clamp(18px,2.6vh,26px);
-    font-weight:700;letter-spacing:.05em;color:#fff;cursor:pointer;user-select:none;
-    box-shadow:0 2px 0 rgba(0,0,0,.35);}
+  .buttons{flex:0 0 auto;display:grid;grid-template-columns:1fr 1fr;gap:.55rem;padding:0 .55rem .55rem;}
+  .buttons.uno{grid-template-columns:1fr;}
+  .buttons button{border:0;border-radius:.7rem;padding:1.05rem .5rem;
+    font-size:clamp(17px,2.5vh,25px);font-weight:700;letter-spacing:.04em;color:#fff;
+    cursor:pointer;user-select:none;box-shadow:0 2px 0 rgba(0,0,0,.35);}
   .buttons button:active{transform:translateY(2px);box-shadow:none;}
+  .buttons button:disabled{opacity:.35;filter:saturate(.4);}
   .ok{background:linear-gradient(180deg,var(--ok2),var(--ok));}
   .no{background:linear-gradient(180deg,var(--no2),var(--no));}
-  .buttons button:disabled{opacity:.35;filter:saturate(.4);}
+  .blue{background:linear-gradient(180deg,#3b8bf0,var(--blue));}
 
-  .list{flex:0 0 34vh;display:flex;flex-direction:column;border-top:1px solid var(--line);
+  .list{flex:0 0 30vh;display:flex;flex-direction:column;border-top:1px solid var(--line);
     background:#0a0e14;min-height:0;}
-  .listhead{display:flex;gap:.6rem;padding:.35rem .8rem;font-size:.72rem;color:var(--dim);
+  .listhead{display:flex;gap:.5rem;padding:.32rem .8rem;font-size:.7rem;color:var(--dim);
     border-bottom:1px solid var(--line);flex:0 0 auto;}
-  .listhead #stats{margin-left:auto;font-family:ui-monospace,Consolas,monospace;}
-  ol{margin:0;padding:0;list-style:none;overflow-y:auto;flex:1 1 auto;scroll-behavior:smooth;}
-  li{display:grid;grid-template-columns:3.2rem 1fr 3rem;gap:.5rem;align-items:baseline;
-    padding:.28rem .8rem;border-bottom:1px solid #131a23;font-size:.95rem;}
-  li .idx{color:#4a5566;font-size:.75rem;font-family:ui-monospace,Consolas,monospace;}
+  .listhead #stats{margin-left:auto;font-family:ui-monospace,Consolas,monospace;font-size:.68rem;}
+  ol{margin:0;padding:0;list-style:none;overflow-y:auto;flex:1 1 auto;}
+  li{display:grid;grid-template-columns:3rem 1fr 2.6rem;gap:.45rem;align-items:baseline;
+    padding:.26rem .8rem;border-bottom:1px solid #131a23;font-size:.92rem;}
+  li .idx{color:#4a5566;font-size:.72rem;font-family:ui-monospace,Consolas,monospace;}
   li .v{font-variant-numeric:tabular-nums;font-weight:600;}
-  li .u{color:var(--dim);font-size:.78rem;text-align:right;}
+  li .u{color:var(--dim);font-size:.75rem;text-align:right;}
   li:last-child{background:#101823;}
   li:last-child .v{color:var(--ok2);}
+  li .aviso{grid-column:1 / -1;font-size:.62rem;color:#c9a227;}
 
-  footer{flex:0 0 auto;display:flex;gap:.8rem;padding:.25rem .8rem;font-size:.68rem;color:#4a5566;
-    border-top:1px solid #131a23;}
-  footer a{color:#5d6b7d;text-decoration:none;}
-  @media (min-width:900px){
-    body{max-width:1100px;margin:0 auto;}
-    .list{flex-basis:28vh;}
-  }
+  footer{flex:0 0 auto;display:flex;gap:.7rem;padding:.22rem .8rem;font-size:.64rem;
+    color:#4a5566;border-top:1px solid #131a23;}
+  footer span:last-child{margin-left:auto;}
 </style>
 </head>
 <body>
 
 <header>
-  <span id="dot" class="dot off"></span>
-  <span id="status">conectando…</span>
-  <span id="meta"></span>
-  <label class="auto"><input type="checkbox" id="auto"> auto</label>
+  <span id="dot" class="dot"></span>
+  <span id="status">sin conectar</span>
+  <button id="btnDesconectar" class="mini" style="display:none">desconectar</button>
+  <button id="btnCfg" class="mini">ajustes</button>
 </header>
+
+<section id="cfgPanel" class="cfg hidden">
+  <label>Muestreo / lote <input id="cfgMuestreo" placeholder="Lote 26-12"></label>
+  <label>Lugar <input id="cfgLugar" placeholder="Taller A"></label>
+  <label>Operario <input id="cfgOperario" placeholder="Nombre"></label>
+  <label>Dispositivo <input id="cfgDispositivo" placeholder="Twin-Cal 150"></label>
+  <label>Webhook de Google Sheets <input id="cfgWebhook" placeholder="https://script.google.com/macros/s/.../exec"></label>
+  <div class="row">
+    <button id="btnGuardar" class="ok">Guardar</button>
+    <button id="btnReenviar" class="ghost">Reenviar pendientes</button>
+    <button id="btnCsv" class="ghost">Descargar CSV</button>
+    <button id="btnBorrar" class="ghost">Borrar lista</button>
+  </div>
+</section>
 
 <main>
   <section class="display">
-    <div id="badge" class="badge">ESPERANDO</div>
+    <div id="badge" class="badge">SIN CONECTAR</div>
     <div id="big" class="big empty">--</div>
     <div id="unit" class="unit"></div>
     <div id="raw" class="raw"></div>
   </section>
 
-  <div class="buttons">
+  <div class="buttons uno" id="filaConectar">
+    <button id="btnConectar" class="blue">CONECTAR CALIBRE</button>
+  </div>
+
+  <div class="buttons" id="filaAcciones" style="display:none">
     <button id="ok" class="ok" disabled>ACEPTAR</button>
     <button id="no" class="no" disabled>DESCARTAR</button>
   </div>
@@ -102,7 +131,7 @@
   <section class="list">
     <div class="listhead">
       <span>#</span>
-      <span>medidas aceptadas</span>
+      <span>aceptadas</span>
       <span id="stats"></span>
     </div>
     <ol id="items"></ol>
@@ -110,112 +139,381 @@
 
   <footer>
     <span>Enter = aceptar · Esc = descartar</span>
-    <a href="/api/export.csv" style="margin-left:auto">descargar CSV</a>
+    <span id="envio"></span>
   </footer>
 </main>
 
 <script>
-const $ = (s) => document.querySelector(s);
-let estadoAnterior = null;
+"use strict";
 
-function fmt(v){
+const $ = (s) => document.querySelector(s);
+
+const NUS_SERVICE = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+const NUS_TX      = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
+
+const CLAVES_CFG = ["muestreo", "lugar", "operario", "dispositivo", "webhook"];
+const DEFAULTS = { muestreo: "", lugar: "", operario: "", dispositivo: "Twin-Cal 150", webhook: "" };
+
+let cfg = Object.assign({}, DEFAULTS);
+let device = null;
+let txChar = null;
+let conectado = false;
+let pending = null;
+let lastAccepted = null;
+let items = [];
+let nextId = 1;
+
+const NUM_RE = /[+-]?\d+(?:[.,]\d+)?/g;
+const UNIT_RE = /(mm|in|inch|pulg|")/i;
+
+/* ---------------------------------------------------------------- utilidades */
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"]/g, (c) => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]
+  ));
+}
+
+function fmt(v) {
   if (v === null || v === undefined) return "--";
   return (Math.round(v * 1000) / 1000).toString();
 }
 
-function esc(s){
-  return String(s == null ? "" : s).replace(/[&<>"]/g, (c) => (
-    {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]
-  ));
+function parsear(texto) {
+  if (!texto) return null;
+  const uni = texto.match(UNIT_RE);
+  const todos = Array.from(texto.matchAll(NUM_RE));
+  if (!todos.length) return null;
+
+  let elegido = todos[todos.length - 1];
+  if (uni) {
+    const hasta = texto.search(UNIT_RE);
+    const antes = todos.filter((m) => m.index + m[0].length <= hasta + 1);
+    if (antes.length) elegido = antes[antes.length - 1];
+  }
+  const v = parseFloat(elegido[0].replace(",", "."));
+  if (!isFinite(v)) return null;
+  return { valor: v, unidad: uni ? uni[1] : "mm" };
 }
 
-function render(s){
-  if (!s) return;
+/* ------------------------------------------------------------------ estado */
+function setStatus(txt) { $("#status").textContent = txt; }
 
-  $("#dot").className = "dot " + (s.connected ? "on" : "off");
-  $("#status").textContent = s.status || "";
-  $("#meta").textContent = [s.cfg.lugar, s.cfg.operario, s.cfg.muestreo]
-    .filter(Boolean).join(" · ");
+function setConectado(ok, txt) {
+  conectado = ok;
+  $("#dot").className = "dot" + (ok ? " on" : "");
+  setStatus(txt);
+  $("#filaConectar").style.display = ok ? "none" : "grid";
+  $("#filaAcciones").style.display = ok ? "grid" : "none";
+  $("#btnDesconectar").style.display = ok ? "inline-block" : "none";
+}
 
-  const pend = s.pending;
-  const vista = pend || s.last_accepted;
+function cargar() {
+  try {
+    const c = JSON.parse(localStorage.getItem("hct_cfg") || "{}");
+    cfg = Object.assign({}, DEFAULTS, c);
+  } catch (e) { cfg = Object.assign({}, DEFAULTS); }
 
-  const big = $("#big");
-  const badge = $("#badge");
+  try {
+    const d = JSON.parse(localStorage.getItem("hct_datos") || "{}");
+    if (Array.isArray(d.items)) items = d.items;
+    if (typeof d.nextId === "number") nextId = d.nextId;
+  } catch (e) { items = []; nextId = 1; }
+
+  $("#cfgMuestreo").value = cfg.muestreo || "";
+  $("#cfgLugar").value = cfg.lugar || "";
+  $("#cfgOperario").value = cfg.operario || "";
+  $("#cfgDispositivo").value = cfg.dispositivo || "";
+  $("#cfgWebhook").value = cfg.webhook || "";
+}
+
+function guardarCfg() {
+  localStorage.setItem("hct_cfg", JSON.stringify(cfg));
+}
+
+function guardarDatos() {
+  try {
+    localStorage.setItem("hct_datos", JSON.stringify({ items: items, nextId: nextId }));
+  } catch (e) { /* cuota llena: seguimos en memoria */ }
+}
+
+/* ------------------------------------------------------------------ pintado */
+function render() {
+  const vista = pending || lastAccepted;
 
   if (vista) {
-    big.textContent = fmt(vista.valor);
-    big.className = "big " + (pend ? "pend" : "done");
+    $("#big").textContent = fmt(vista.valor);
+    $("#big").className = "big " + (pending ? "pend" : "done");
     $("#unit").textContent = vista.unidad || "";
     $("#raw").textContent = vista.texto || "";
-    badge.textContent = pend ? "PENDIENTE" : "ACEPTADA";
-    badge.className = "badge " + (pend ? "pend" : "done");
+    $("#badge").textContent = pending ? "PENDIENTE" : "ACEPTADA";
+    $("#badge").className = "badge " + (pending ? "pend" : "done");
   } else {
-    big.textContent = "--";
-    big.className = "big empty";
+    $("#big").textContent = "--";
+    $("#big").className = "big empty";
     $("#unit").textContent = "";
-    const ult = s.raw_tail && s.raw_tail.length ? s.raw_tail[s.raw_tail.length - 1] : null;
-    $("#raw").textContent = ult ? (ult.text || ult.hex) : "";
-    badge.textContent = "ESPERANDO";
-    badge.className = "badge";
+    $("#badge").textContent = conectado ? "ESPERANDO" : "SIN CONECTAR";
+    $("#badge").className = "badge";
+    if (!conectado) $("#raw").textContent = "";
   }
 
-  $("#ok").disabled = !pend;
-  $("#no").disabled = !pend;
-  $("#auto").checked = !!s.cfg.auto_aceptar;
+  $("#ok").disabled = !pending;
+  $("#no").disabled = !pending;
 
-  const st = s.stats || {n:0};
-  const f = (v) => (v === null || v === undefined ? "-" : fmt(v));
-  $("#stats").textContent =
-    `n=${st.n}` + (st.n ? `  x̄=${f(st.mean)}  [${f(st.min)} … ${f(st.max)}]` : "");
-
-  const lista = (s.items || []).slice(-60);
-  const ol = $("#items");
-  const firma = lista.length + ":" + (lista.length ? lista[lista.length - 1].id : 0);
-  if (firma !== estadoAnterior) {
-    estadoAnterior = firma;
-    ol.innerHTML = lista.map((it) => (
-      `<li><span class="idx">#${it.id}</span>` +
-      `<span class="v">${fmt(it.valor)}</span>` +
-      `<span class="u">${esc(it.unidad)}</span></li>`
-    )).join("");
-    ol.scrollTop = ol.scrollHeight;
+  const n = items.length;
+  let suma = 0, mn = null, mx = null;
+  for (const it of items) {
+    suma += it.valor;
+    mn = mn === null ? it.valor : Math.min(mn, it.valor);
+    mx = mx === null ? it.valor : Math.max(mx, it.valor);
   }
+  $("#stats").textContent = "n=" + n +
+    (n ? "  x=" + fmt(suma / n) + "  [" + fmt(mn) + " … " + fmt(mx) + "]" : "");
+
+  const lista = items.slice(-60);
+  const firma = lista.length + ":" + (lista.length ? lista[lista.length - 1].id : 0) + ":" +
+    items.filter((i) => !i.enviado).length;
+  if (firma !== render.firma) {
+    render.firma = firma;
+    $("#items").innerHTML = lista.map((it) => {
+      const aviso = it.enviado ? "" :
+        '<span class="aviso">sin enviar a Sheets</span>';
+      return '<li><span class="idx">#' + it.id + "</span>" +
+        '<span class="v">' + fmt(it.valor) + "</span>" +
+        '<span class="u">' + esc(it.unidad) + "</span>" + aviso + "</li>";
+    }).join("");
+  }
+
+  const pend = items.filter((i) => !i.enviado).length;
+  $("#envio").textContent = !cfg.webhook
+    ? (items.length ? "Sheets no configurado" : "")
+    : (pend ? "pendientes: " + pend : "sincronizado");
 }
 
-async function tick(){
-  try {
-    const r = await fetch("/api/state", {cache: "no-store"});
-    render(await r.json());
-  } catch (e) {
-    $("#dot").className = "dot off";
-    $("#status").textContent = "sin conexión con app.py";
+/* ------------------------------------------------------------------ envío */
+async function flush() {
+  if (!cfg.webhook || !cfg.webhook.startsWith("http")) return;
+  for (const it of items) {
+    if (it.enviado) continue;
+    try {
+      await fetch(cfg.webhook, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          ts: it.ts,
+          valor: it.valor,
+          unidad: it.unidad,
+          muestreo: it.muestreo || "",
+          lugar: it.lugar || "",
+          operario: it.operario || "",
+          dispositivo: it.dispositivo || "",
+          id_local: it.id
+        })
+      });
+      it.enviado = true;
+      guardarDatos();
+    } catch (e) {
+      break;
+    }
   }
+  render();
 }
 
-async function act(action, extra){
+/* ------------------------------------------------------------------ acciones */
+function aceptar() {
+  if (!pending) return;
+  const it = pending;
+  it.id = nextId++;
+  it.estado = "ok";
+  it.muestreo = cfg.muestreo;
+  it.lugar = cfg.lugar;
+  it.operario = cfg.operario;
+  it.dispositivo = cfg.dispositivo;
+  it.enviado = false;
+  items.push(it);
+  lastAccepted = it;
+  pending = null;
+  guardarDatos();
+  render();
+  flush();
+}
+
+function descartar() {
+  if (!pending) return;
+  pending = null;
+  render();
+}
+
+/* ------------------------------------------------------------------ BLE */
+function onData(evento) {
+  const dv = evento.target.value;
+  let txt = "";
+  let hex = "";
+  for (let i = 0; i < dv.byteLength; i++) {
+    const b = dv.getUint8(i);
+    hex += (b < 16 ? "0" : "") + b.toString(16) + " ";
+    txt += String.fromCharCode(b);
+  }
+
+  $("#raw").textContent = txt.trim() || hex.trim();
+
+  const p = parsear(txt);
+  if (!p) {
+    setStatus("trama no reconocida (ver valor en gris)");
+    return;
+  }
+
+  pending = {
+    id: null,
+    valor: p.valor,
+    unidad: p.unidad,
+    ts: new Date().toISOString(),
+    texto: txt.trim()
+  };
+  lastAccepted = null;
+  render();
+}
+
+function onDesconexion() {
+  txChar = null;
+  device = null;
+  setConectado(false, "calibre desconectado");
+  render();
+}
+
+async function conectar() {
+  if (!navigator.bluetooth) {
+    alert("Este navegador no soporta Web Bluetooth.\n\nUsa Chrome en Android.");
+    return;
+  }
+
   try {
-    const r = await fetch("/api/action", {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify(Object.assign({action}, extra || {}))
+    setStatus("buscando el calibre…");
+    device = await navigator.bluetooth.requestDevice({
+      filters: [{ namePrefix: "TLC" }],
+      optionalServices: [NUS_SERVICE]
     });
-    render(await r.json());
-  } catch (e) { /* el siguiente tick corrige */ }
+
+    device.addEventListener("gattserverdisconnected", onDesconexion);
+
+    setStatus("conectando a " + (device.name || "calibre") + "…");
+    const server = await device.gatt.connect();
+
+    const servicio = await server.getPrimaryService(NUS_SERVICE);
+    txChar = await servicio.getCharacteristic(NUS_TX);
+    txChar.addEventListener("characteristicvaluechanged", onData);
+    await txChar.startNotifications();
+
+    setConectado(true, "conectado a " + (device.name || "calibre"));
+    render();
+
+  } catch (e) {
+    onDesconexion();
+    if (e && e.name === "NotFoundError") {
+      setStatus("no has elegido ningun dispositivo");
+    } else if (e && e.name === "SecurityError") {
+      setStatus("permiso de Bluetooth denegado");
+    } else {
+      setStatus("error: " + (e && e.message ? e.message : e));
+    }
+  }
 }
 
-$("#ok").addEventListener("click", () => act("accept"));
-$("#no").addEventListener("click", () => act("discard"));
-$("#auto").addEventListener("change", (e) => act("auto", {value: e.target.checked}));
+async function desconectar() {
+  try {
+    if (txChar) {
+      txChar.removeEventListener("characteristicvaluechanged", onData);
+      await txChar.stopNotifications();
+    }
+  } catch (e) { /* ignore */ }
+  try {
+    if (device && device.gatt.connected) device.gatt.disconnect();
+  } catch (e) { /* ignore */ }
+  onDesconexion();
+}
+
+/* ------------------------------------------------------------------ CSV */
+function descargarCsv() {
+  if (!items.length) {
+    alert("Todavia no hay medidas aceptadas.");
+    return;
+  }
+  const cab = ["fecha_hora", "valor", "unidad", "muestreo", "lugar", "operario", "dispositivo", "id"];
+  const lineas = [cab.join(";")];
+  for (const it of items) {
+    lineas.push([
+      it.ts, it.valor, it.unidad || "", it.muestreo || "",
+      it.lugar || "", it.operario || "", it.dispositivo || "", it.id
+    ].map((v) => String(v).replace(/;/g, ",")).join(";"));
+  }
+  const texto = "\ufeff" + lineas.join("\r\n");
+  const blob = new Blob([texto], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "medidas_" + new Date().toISOString().slice(0, 10) + ".csv";
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+
+/* ------------------------------------------------------------------ eventos */
+$("#btnConectar").addEventListener("click", conectar);
+$("#btnDesconectar").addEventListener("click", desconectar);
+$("#ok").addEventListener("click", aceptar);
+$("#no").addEventListener("click", descartar);
+
+$("#btnCfg").addEventListener("click", () => {
+  $("#cfgPanel").classList.toggle("hidden");
+});
+
+$("#btnGuardar").addEventListener("click", () => {
+  cfg.muestreo = $("#cfgMuestreo").value.trim();
+  cfg.lugar = $("#cfgLugar").value.trim();
+  cfg.operario = $("#cfgOperario").value.trim();
+  cfg.dispositivo = $("#cfgDispositivo").value.trim();
+  cfg.webhook = $("#cfgWebhook").value.trim();
+  guardarCfg();
+  $("#cfgPanel").classList.add("hidden");
+  render();
+  flush();
+});
+
+$("#btnReenviar").addEventListener("click", () => {
+  items.forEach((i) => { i.enviado = false; });
+  guardarDatos();
+  flush();
+});
+
+$("#btnCsv").addEventListener("click", descargarCsv);
+
+$("#btnBorrar").addEventListener("click", () => {
+  if (!confirm("Borrar la lista de medidas de este movil?\n(Las ya enviadas a Google Sheets no se borran de la hoja.)")) return;
+  items = [];
+  nextId = 1;
+  pending = null;
+  lastAccepted = null;
+  guardarDatos();
+  render();
+});
 
 document.addEventListener("keydown", (e) => {
   if (e.repeat) return;
-  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); act("accept"); }
-  if (e.key === "Escape" || e.key === "Backspace") { e.preventDefault(); act("discard"); }
+  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); aceptar(); }
+  if (e.key === "Escape" || e.key === "Backspace") { e.preventDefault(); descartar(); }
 });
 
-tick();
-setInterval(tick, 250);
+window.addEventListener("online", () => flush());
+setInterval(() => { if (items.some((i) => !i.enviado)) flush(); }, 15000);
+
+/* ------------------------------------------------------------------ arranque */
+cargar();
+setConectado(false, "sin conectar");
+render();
+
+if (!navigator.bluetooth) {
+  setStatus("este navegador no soporta Bluetooth (usa Chrome en Android)");
+  $("#btnConectar").disabled = true;
+}
 </script>
 </body>
 </html>
