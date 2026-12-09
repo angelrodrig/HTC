@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0d1117">
+<title>HCT Live</title>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#151b24; --line:#243040;
+    --txt:#e6edf3; --dim:#7d8b9c;
+    --ok:#1f9d55; --ok2:#27c46b;
+    --no:#a8322b; --no2:#d94a40;
+    --pend:#c9a227;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;}
+  body{display:flex;flex-direction:column;touch-action:manipulation;overflow:hidden;}
+
+  header{display:flex;align-items:center;gap:.6rem;padding:.5rem .8rem;
+    border-bottom:1px solid var(--line);background:var(--panel);font-size:.82rem;flex:0 0 auto;}
+  .dot{width:.7rem;height:.7rem;border-radius:50%;flex:0 0 auto;}
+  .dot.on{background:var(--ok2);box-shadow:0 0 8px var(--ok2);}
+  .dot.off{background:#5a6472;}
+  #status{color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  #meta{margin-left:auto;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    max-width:45%;font-size:.75rem;}
+  .auto{display:flex;align-items:center;gap:.3rem;color:var(--dim);font-size:.75rem;flex:0 0 auto;}
+
+  main{flex:1 1 auto;display:flex;flex-direction:column;min-height:0;}
+
+  .display{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:.5rem;position:relative;min-height:0;overflow:hidden;}
+  .badge{font-size:.8rem;letter-spacing:.14em;color:var(--dim);margin-bottom:.2rem;}
+  .badge.pend{color:var(--pend);}
+  .badge.done{color:var(--ok2);}
+  .big{font-size:clamp(56px,20vh,190px);line-height:.95;font-weight:700;
+    font-variant-numeric:tabular-nums;letter-spacing:-.02em;transition:color .12s;}
+  .big.pend{color:#fff;}
+  .big.done{color:var(--ok2);}
+  .big.empty{color:#2c3745;}
+  .unit{font-size:clamp(18px,3.4vh,32px);color:var(--dim);margin-top:.1rem;}
+  .raw{position:absolute;bottom:.4rem;font-size:.68rem;color:#4a5566;
+    font-family:ui-monospace,Consolas,monospace;max-width:96%;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+  .buttons{flex:0 0 auto;display:grid;grid-template-columns:1fr 1fr;gap:.6rem;padding:0 .6rem .6rem;}
+  .buttons button{border:0;border-radius:.7rem;padding:1.1rem .5rem;font-size:clamp(18px,2.6vh,26px);
+    font-weight:700;letter-spacing:.05em;color:#fff;cursor:pointer;user-select:none;
+    box-shadow:0 2px 0 rgba(0,0,0,.35);}
+  .buttons button:active{transform:translateY(2px);box-shadow:none;}
+  .ok{background:linear-gradient(180deg,var(--ok2),var(--ok));}
+  .no{background:linear-gradient(180deg,var(--no2),var(--no));}
+  .buttons button:disabled{opacity:.35;filter:saturate(.4);}
+
+  .list{flex:0 0 34vh;display:flex;flex-direction:column;border-top:1px solid var(--line);
+    background:#0a0e14;min-height:0;}
+  .listhead{display:flex;gap:.6rem;padding:.35rem .8rem;font-size:.72rem;color:var(--dim);
+    border-bottom:1px solid var(--line);flex:0 0 auto;}
+  .listhead #stats{margin-left:auto;font-family:ui-monospace,Consolas,monospace;}
+  ol{margin:0;padding:0;list-style:none;overflow-y:auto;flex:1 1 auto;scroll-behavior:smooth;}
+  li{display:grid;grid-template-columns:3.2rem 1fr 3rem;gap:.5rem;align-items:baseline;
+    padding:.28rem .8rem;border-bottom:1px solid #131a23;font-size:.95rem;}
+  li .idx{color:#4a5566;font-size:.75rem;font-family:ui-monospace,Consolas,monospace;}
+  li .v{font-variant-numeric:tabular-nums;font-weight:600;}
+  li .u{color:var(--dim);font-size:.78rem;text-align:right;}
+  li:last-child{background:#101823;}
+  li:last-child .v{color:var(--ok2);}
+
+  footer{flex:0 0 auto;display:flex;gap:.8rem;padding:.25rem .8rem;font-size:.68rem;color:#4a5566;
+    border-top:1px solid #131a23;}
+  footer a{color:#5d6b7d;text-decoration:none;}
+  @media (min-width:900px){
+    body{max-width:1100px;margin:0 auto;}
+    .list{flex-basis:28vh;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <span id="dot" class="dot off"></span>
+  <span id="status">conectando…</span>
+  <span id="meta"></span>
+  <label class="auto"><input type="checkbox" id="auto"> auto</label>
+</header>
+
+<main>
+  <section class="display">
+    <div id="badge" class="badge">ESPERANDO</div>
+    <div id="big" class="big empty">--</div>
+    <div id="unit" class="unit"></div>
+    <div id="raw" class="raw"></div>
+  </section>
+
+  <div class="buttons">
+    <button id="ok" class="ok" disabled>ACEPTAR</button>
+    <button id="no" class="no" disabled>DESCARTAR</button>
+  </div>
+
+  <section class="list">
+    <div class="listhead">
+      <span>#</span>
+      <span>medidas aceptadas</span>
+      <span id="stats"></span>
+    </div>
+    <ol id="items"></ol>
+  </section>
+
+  <footer>
+    <span>Enter = aceptar · Esc = descartar</span>
+    <a href="/api/export.csv" style="margin-left:auto">descargar CSV</a>
+  </footer>
+</main>
+
+<script>
+const $ = (s) => document.querySelector(s);
+let estadoAnterior = null;
+
+function fmt(v){
+  if (v === null || v === undefined) return "--";
+  return (Math.round(v * 1000) / 1000).toString();
+}
+
+function esc(s){
+  return String(s == null ? "" : s).replace(/[&<>"]/g, (c) => (
+    {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]
+  ));
+}
+
+function render(s){
+  if (!s) return;
+
+  $("#dot").className = "dot " + (s.connected ? "on" : "off");
+  $("#status").textContent = s.status || "";
+  $("#meta").textContent = [s.cfg.lugar, s.cfg.operario, s.cfg.muestreo]
+    .filter(Boolean).join(" · ");
+
+  const pend = s.pending;
+  const vista = pend || s.last_accepted;
+
+  const big = $("#big");
+  const badge = $("#badge");
+
+  if (vista) {
+    big.textContent = fmt(vista.valor);
+    big.className = "big " + (pend ? "pend" : "done");
+    $("#unit").textContent = vista.unidad || "";
+    $("#raw").textContent = vista.texto || "";
+    badge.textContent = pend ? "PENDIENTE" : "ACEPTADA";
+    badge.className = "badge " + (pend ? "pend" : "done");
+  } else {
+    big.textContent = "--";
+    big.className = "big empty";
+    $("#unit").textContent = "";
+    const ult = s.raw_tail && s.raw_tail.length ? s.raw_tail[s.raw_tail.length - 1] : null;
+    $("#raw").textContent = ult ? (ult.text || ult.hex) : "";
+    badge.textContent = "ESPERANDO";
+    badge.className = "badge";
+  }
+
+  $("#ok").disabled = !pend;
+  $("#no").disabled = !pend;
+  $("#auto").checked = !!s.cfg.auto_aceptar;
+
+  const st = s.stats || {n:0};
+  const f = (v) => (v === null || v === undefined ? "-" : fmt(v));
+  $("#stats").textContent =
+    `n=${st.n}` + (st.n ? `  x̄=${f(st.mean)}  [${f(st.min)} … ${f(st.max)}]` : "");
+
+  const lista = (s.items || []).slice(-60);
+  const ol = $("#items");
+  const firma = lista.length + ":" + (lista.length ? lista[lista.length - 1].id : 0);
+  if (firma !== estadoAnterior) {
+    estadoAnterior = firma;
+    ol.innerHTML = lista.map((it) => (
+      `<li><span class="idx">#${it.id}</span>` +
+      `<span class="v">${fmt(it.valor)}</span>` +
+      `<span class="u">${esc(it.unidad)}</span></li>`
+    )).join("");
+    ol.scrollTop = ol.scrollHeight;
+  }
+}
+
+async function tick(){
+  try {
+    const r = await fetch("/api/state", {cache: "no-store"});
+    render(await r.json());
+  } catch (e) {
+    $("#dot").className = "dot off";
+    $("#status").textContent = "sin conexión con app.py";
+  }
+}
+
+async function act(action, extra){
+  try {
+    const r = await fetch("/api/action", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(Object.assign({action}, extra || {}))
+    });
+    render(await r.json());
+  } catch (e) { /* el siguiente tick corrige */ }
+}
+
+$("#ok").addEventListener("click", () => act("accept"));
+$("#no").addEventListener("click", () => act("discard"));
+$("#auto").addEventListener("change", (e) => act("auto", {value: e.target.checked}));
+
+document.addEventListener("keydown", (e) => {
+  if (e.repeat) return;
+  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); act("accept"); }
+  if (e.key === "Escape" || e.key === "Backspace") { e.preventDefault(); act("discard"); }
+});
+
+tick();
+setInterval(tick, 250);
+</script>
+</body>
+</html>
