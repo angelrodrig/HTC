@@ -223,6 +223,7 @@ function setConectado(ok, txt) {
   $("#filaConectar").style.display = ok ? "none" : "grid";
   $("#filaAcciones").style.display = ok ? "grid" : "none";
   $("#btnDesconectar").style.display = ok ? "inline-block" : "none";
+  $("#btnConectar").textContent = device ? "RECONECTAR" : "CONECTAR CALIBRE";
 }
 
 function cargar() {
@@ -394,8 +395,7 @@ function onData(evento) {
 
 function onDesconexion() {
   txChar = null;
-  device = null;
-  setConectado(false, "calibre desconectado");
+  setConectado(false, device ? "desconectado - pulsa RECONECTAR" : "sin conectar");
   render();
 }
 
@@ -407,53 +407,40 @@ function log(txt) {
   el.scrollTop = el.scrollHeight;
 }
 
-async function conectarGatt(dev) {
-  let ultimo = null;
-  for (let i = 1; i <= 3; i++) {
-    try {
-      if (dev.gatt.connected) {
-        log("gatt ya conectado");
-        return dev.gatt;
-      }
-      setStatus("conectando… (" + i + "/3)");
-      log("gatt.connect() intento " + i);
-      const s = await dev.gatt.connect();
-      if (s && s.connected) {
-        log("gatt conectado en intento " + i);
-        return s;
-      }
-      log("connect() devolvio sin conexion");
-    } catch (e) {
-      ultimo = e;
-      log("conectando intento " + i + " FALLO: " + (e && e.name) + " / " + (e && e.message));
-    }
-    try { if (dev.gatt.connected) dev.gatt.disconnect(); } catch (x) { /* ignore */ }
-    await new Promise((r) => setTimeout(r, 1500));
-  }
-  throw ultimo || new Error("no conecta");
+async function abrirGatt(dev) {
+  if (dev.gatt.connected) return dev.gatt;
+  const t0 = Date.now();
+  log("connect()");
+  await dev.gatt.connect();
+  log("connect OK en " + (Date.now() - t0) + " ms");
+  return dev.gatt;
 }
 
-async function descubrir(server) {
-  let ultimo = null;
-  for (let i = 1; i <= 4; i++) {
+async function pedirServicio(server) {
+  for (let i = 1; i <= 8; i++) {
+    if (!server.connected) throw new Error("se desconecto antes del intento " + i);
     try {
-      log("buscando servicio NUS (intento " + i + "/4)");
       const s = await server.getPrimaryService(NUS_SERVICE);
-      log("servicio NUS encontrado");
+      log("servicio NUS OK en el intento " + i);
       return s;
     } catch (e) {
-      ultimo = e;
-      log("  no encontrado: " + (e && e.name));
+      log("  NUS intento " + i + ": " + (e && e.name));
     }
-    await new Promise((r) => setTimeout(r, 1300));
+    await new Promise((r) => setTimeout(r, 200));
   }
-  try {
-    const lista = await server.getPrimaryServices();
-    log("servicios autorizados: " + (lista.length ? lista.map((s) => s.uuid).join(" | ") : "(ninguno)"));
-  } catch (e) {
-    log("getPrimaryServices FALLO: " + (e && e.name));
-  }
-  throw ultimo || new Error("servicio no encontrado");
+  throw new Error("servicio NUS no encontrado");
+}
+
+async function cicloConexion(dev) {
+  const server = await abrirGatt(dev);
+  const servicio = await pedirServicio(server);
+  const caracteristica = await servicio.getCharacteristic(NUS_TX);
+  log("caracteristica TX obtenida");
+  try { caracteristica.removeEventListener("characteristicvaluechanged", onData); } catch (x) { /* ignore */ }
+  caracteristica.addEventListener("characteristicvaluechanged", onData);
+  await caracteristica.startNotifications();
+  log("notificaciones activadas");
+  return caracteristica;
 }
 
 async function conectar() {
@@ -462,57 +449,64 @@ async function conectar() {
     return;
   }
 
-  $("#pista").textContent = "Buscando dispositivos…";
   log("=========== nuevo intento ===========");
 
-  let disp = null;
-  try {
-    disp = await navigator.bluetooth.requestDevice({
-      acceptAllDevices: true,
-      optionalServices: [NUS_SERVICE]
-    });
-  } catch (e) {
-    log("selector: " + (e && e.name) + " / " + (e && e.message));
-    if (e && e.name === "NotFoundError") {
-      setStatus("no has elegido ningun dispositivo");
-      $("#pista").textContent = "Si la lista salia vacia: activa Bluetooth y Ubicacion, cierra la app HCT y pulsa ENVIAR en el calibre para despertarlo.";
-    } else if (e && e.name === "SecurityError") {
-      setStatus("permiso de Bluetooth denegado");
-      $("#pista").textContent = "Chrome tiene bloqueado el Bluetooth para esta web. Permisos del sitio -> Bluetooth -> Permitir.";
-    } else {
-      setStatus("no se pudo abrir el selector");
-      $("#pista").textContent = "Si no aparece ningun cuadro, el telefono esta bloqueando el Bluetooth a Chrome.";
+  if (device) {
+    log("reutilizando: " + (device.name || device.id || "?"));
+  } else {
+    $("#pista").textContent = "Buscando dispositivos…";
+    let disp = null;
+    try {
+      disp = await navigator.bluetooth.requestDevice({
+        acceptAllDevices: true,
+        optionalServices: [NUS_SERVICE]
+      });
+    } catch (e) {
+      log("selector: " + (e && e.name) + " / " + (e && e.message));
+      if (e && e.name === "NotFoundError") {
+        setStatus("no has elegido ningun dispositivo");
+        $("#pista").textContent = "Si la lista salia vacia: activa Bluetooth y Ubicacion, cierra la app HCT y pulsa ENVIAR en el calibre para despertarlo.";
+      } else if (e && e.name === "SecurityError") {
+        setStatus("permiso de Bluetooth denegado");
+        $("#pista").textContent = "Chrome tiene bloqueado el Bluetooth para esta web. Permisos del sitio -> Bluetooth -> Permitir.";
+      } else {
+        setStatus("no se pudo abrir el selector");
+        $("#pista").textContent = "Si no aparece ningun cuadro, el telefono esta bloqueando el Bluetooth a Chrome.";
+      }
+      return;
     }
-    return;
+    device = disp;
+    log("elegido: name=" + (device.name || "(sin nombre)") + "  id=" + (device.id || "?"));
+    device.addEventListener("gattserverdisconnected", onDesconexion);
   }
 
-  device = disp;
-  log("elegido: name=" + (device.name || "(sin nombre)") + "  id=" + (device.id || "?"));
-  device.addEventListener("gattserverdisconnected", onDesconexion);
+  $("#pista").textContent = "";
 
-  try {
-    $("#pista").textContent = "";
-    const server = await conectarGatt(device);
-
-    await new Promise((r) => setTimeout(r, 1200));
-
-    const servicio = await descubrir(server);
-    txChar = await servicio.getCharacteristic(NUS_TX);
-    log("caracteristica TX obtenida");
-    txChar.addEventListener("characteristicvaluechanged", onData);
-    await txChar.startNotifications();
-    log("notificaciones activadas - OK");
-
-    setConectado(true, "conectado a " + (device.name || "TLC-BLE"));
-    render();
-
-  } catch (e) {
-    log("FALLO FINAL: " + (e && e.name) + " / " + (e && e.message));
-    try { if (device && device.gatt.connected) device.gatt.disconnect(); } catch (x) { /* ignore */ }
-    onDesconexion();
-    setStatus("no se pudo conectar al calibre");
-    $("#pista").textContent = "Abre 'diagnostico' abajo y mandame el texto. Si aparece NUS no encontrado: reinicia el movil (caché GATT) y quita la pila del emisor.";
+  let ultimo = null;
+  for (let ciclo = 1; ciclo <= 5; ciclo++) {
+    try {
+      setStatus("conectando… (ciclo " + ciclo + "/5)");
+      log("--- ciclo " + ciclo + " ---");
+      txChar = await cicloConexion(device);
+      setConectado(true, "conectado a " + (device.name || "TLC-BLE"));
+      render();
+      log("CONECTADO Y SUSCRITO");
+      return;
+    } catch (e) {
+      ultimo = e;
+      log("ciclo " + ciclo + " FALLO: " + (e && e.name) + " / " + (e && e.message));
+      try { if (device && device.gatt.connected) device.gatt.disconnect(); } catch (x) { /* ignore */ }
+      await new Promise((r) => setTimeout(r, 700));
+    }
   }
+
+  const m = ultimo && ultimo.message ? ultimo.message : String(ultimo);
+  log("FALLO FINAL: " + m);
+  txChar = null;
+  device = null;
+  setConectado(false, "no se pudo conectar");
+  render();
+  $("#pista").textContent = "Antes de RECONECTAR: pulsa ENVIAR en el calibre y no lo muevas. Si falla otra vez, abre 'diagnostico' y mandame el texto.";
 }
 
 async function desconectar() {
@@ -525,7 +519,10 @@ async function desconectar() {
   try {
     if (device && device.gatt.connected) device.gatt.disconnect();
   } catch (e) { /* ignore */ }
-  onDesconexion();
+  device = null;
+  txChar = null;
+  setConectado(false, "sin conectar");
+  render();
 }
 
 /* ------------------------------------------------------------------ CSV */
