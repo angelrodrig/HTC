@@ -387,6 +387,23 @@ function onDesconexion() {
   render();
 }
 
+async function conectarGatt(dev) {
+  let ultimo = null;
+  for (let i = 1; i <= 3; i++) {
+    try {
+      if (dev.gatt.connected) return dev.gatt;
+      setStatus("conectando a " + (dev.name || "dispositivo") + "… (" + i + "/3)");
+      const s = await dev.gatt.connect();
+      if (s && s.connected) return s;
+    } catch (e) {
+      ultimo = e;
+    }
+    try { if (dev.gatt.connected) dev.gatt.disconnect(); } catch (x) { /* ignore */ }
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+  throw ultimo || new Error("no conecta");
+}
+
 async function conectar() {
   if (!navigator.bluetooth) {
     alert("Este navegador no soporta Web Bluetooth.\n\nUsa Chrome en Android.");
@@ -421,7 +438,7 @@ async function conectar() {
   try {
     setStatus("conectando a " + (device.name || "dispositivo") + "…");
     $("#pista").textContent = "";
-    const server = await device.gatt.connect();
+    const server = await conectarGatt(device);
 
     let servicio = null;
     try {
@@ -443,8 +460,14 @@ async function conectar() {
 
   } catch (e) {
     onDesconexion();
-    setStatus("error: " + (e && e.message ? e.message : e));
-    $("#pista").textContent = "Pulsa CONECTAR CALIBRE otra vez.";
+    const m = e && e.message ? e.message : String(e);
+    if (/gatt|network|connect|unknown/i.test(m)) {
+      setStatus("no se pudo conectar al calibre");
+      $("#pista").textContent = "Cierra HCT del todo (Forzar detencion), quita y pon la pila del emisor y reintenta. Si sigue: Ajustes > Bluetooth > TLC-BLE > Desasociar.";
+    } else {
+      setStatus("error: " + m);
+      $("#pista").textContent = "Pulsa CONECTAR CALIBRE otra vez.";
+    }
   }
 }
 
