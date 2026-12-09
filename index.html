@@ -68,6 +68,10 @@
   .no{background:linear-gradient(180deg,var(--no2),var(--no));}
   .blue{background:linear-gradient(180deg,#3b8bf0,var(--blue));}
 
+  .pista{flex:0 0 auto;font-size:.66rem;color:#5a6472;text-align:center;
+    margin:0 .9rem .45rem;line-height:1.3;}
+  .pista:empty{display:none;}
+
   .list{flex:0 0 30vh;display:flex;flex-direction:column;border-top:1px solid var(--line);
     background:#0a0e14;min-height:0;}
   .listhead{display:flex;gap:.5rem;padding:.32rem .8rem;font-size:.7rem;color:var(--dim);
@@ -127,6 +131,8 @@
     <button id="ok" class="ok" disabled>ACEPTAR</button>
     <button id="no" class="no" disabled>DESCARTAR</button>
   </div>
+
+  <p id="pista" class="pista">Si no aparece el calibre: activa Bluetooth y Ubicacion, cierra la app HCT y pulsa ENVIAR en el calibre.</p>
 
   <section class="list">
     <div class="listhead">
@@ -387,35 +393,58 @@ async function conectar() {
     return;
   }
 
+  $("#pista").textContent = "Buscando dispositivos…";
+
+  let disp = null;
   try {
-    setStatus("buscando el calibre…");
-    device = await navigator.bluetooth.requestDevice({
-      filters: [{ namePrefix: "TLC" }],
+    disp = await navigator.bluetooth.requestDevice({
+      acceptAllDevices: true,
       optionalServices: [NUS_SERVICE]
     });
+  } catch (e) {
+    if (e && e.name === "NotFoundError") {
+      setStatus("no has elegido ningun dispositivo");
+      $("#pista").textContent = "Si la lista salia vacia: activa Bluetooth y Ubicacion, cierra la app HCT y pulsa ENVIAR en el calibre para despertarlo.";
+    } else if (e && e.name === "SecurityError") {
+      setStatus("permiso de Bluetooth denegado");
+      $("#pista").textContent = "Chrome tiene bloqueado el Bluetooth para esta web. Permisos del sitio -> Bluetooth -> Permitir.";
+    } else {
+      setStatus("no se pudo abrir el selector: " + (e && e.message ? e.message : e));
+      $("#pista").textContent = "Si no aparece ningun cuadro, el telefono esta bloqueando el Bluetooth a Chrome.";
+    }
+    return;
+  }
 
-    device.addEventListener("gattserverdisconnected", onDesconexion);
+  device = disp;
+  device.addEventListener("gattserverdisconnected", onDesconexion);
 
-    setStatus("conectando a " + (device.name || "calibre") + "…");
+  try {
+    setStatus("conectando a " + (device.name || "dispositivo") + "…");
+    $("#pista").textContent = "";
     const server = await device.gatt.connect();
 
-    const servicio = await server.getPrimaryService(NUS_SERVICE);
+    let servicio = null;
+    try {
+      servicio = await server.getPrimaryService(NUS_SERVICE);
+    } catch (e) {
+      setStatus("ese dispositivo no es el TLC-BLE");
+      $("#pista").textContent = "No tiene el servicio Nordic UART. Elige el dispositivo que se llama TLC-BLE.";
+      try { device.gatt.disconnect(); } catch (x) { /* ignore */ }
+      onDesconexion();
+      return;
+    }
+
     txChar = await servicio.getCharacteristic(NUS_TX);
     txChar.addEventListener("characteristicvaluechanged", onData);
     await txChar.startNotifications();
 
-    setConectado(true, "conectado a " + (device.name || "calibre"));
+    setConectado(true, "conectado a " + (device.name || "TLC-BLE"));
     render();
 
   } catch (e) {
     onDesconexion();
-    if (e && e.name === "NotFoundError") {
-      setStatus("no has elegido ningun dispositivo");
-    } else if (e && e.name === "SecurityError") {
-      setStatus("permiso de Bluetooth denegado");
-    } else {
-      setStatus("error: " + (e && e.message ? e.message : e));
-    }
+    setStatus("error: " + (e && e.message ? e.message : e));
+    $("#pista").textContent = "Pulsa CONECTAR CALIBRE otra vez.";
   }
 }
 
